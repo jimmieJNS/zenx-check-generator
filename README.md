@@ -1,0 +1,62 @@
+# zenX Remote Check
+
+**Compatibility:** Zen Cart 2.0.0–2.2.3 (v1.0.9, 2026-12-23). Zen Cart 2.0.0-2.2.3 compatibility verified (manifest widened; no functional changes).
+
+Print remotely created checks (demand drafts) for Zen Cart check-payment
+orders from **Admin → Tools → zenX Remote Check**.
+
+- **Dashboard** — counts, due recurring drafts, awaiting-check orders.
+- **Queue** — Awaiting Check Payment orders with print/track actions.
+- **Quick Check** — fast manual draft.
+- **Single Check** — full draft form for an order, a recurring occurrence,
+  or manual; saved client/payee/bank pickers; VOID preview with sample
+  bank numbers; guarded reprint.
+- **Recurring** — schedules (weekly to yearly). Nothing auto-prints or
+  auto-debits; each occurrence prints manually and advances the due date.
+- **Clients / Banks / Payees** — saved names/addresses/default memo.
+  Banks save name/address/city/state/ZIP/phone (never numbers).
+- **Tracking** — printed → deposited → cleared / returned / voided.
+  Cleared releases the order to Processing; returned sends it back to
+  Awaiting Check Payment.
+- **Alignment** — calibration sheet for blank check stock + MICR band.
+- **Printing / Settings** — check style, alignment/MICR offsets, MICR
+  size, payee, authorization/indemnification wording, release behavior.
+- **Audit Log / Help**.
+
+## Security
+
+Customer check number/routing/account/fraction numbers are typed at print time only. They are
+drawn into the streamed PDF and discarded: never stored in the database
+(not even last-4), never logged, never in a filename, never repopulated
+after an error, and long digit runs are scrubbed out of every saved
+free-text field. One live draft per order; a reprint voids the first
+draft, requires a reason and a destroyed confirmation, and issues a new
+draft number. Deposited/cleared drafts cannot be reprinted.
+
+The **customer check number** field copies the number from the top
+right of the voided check; it prints top right above the fraction
+number and is used as the MICR serial so face and MICR match. Blank
+falls back to the internal draft number.
+
+Requires blank check stock; MICR toner/ribbon for magnetic reading.
+Confirm your bank accepts remotely created checks through your deposit
+channel before relying on this for a large order. Deposit is not
+clearance — release orders only when funds clear.
+
+Zen Cart 2.0.0–2.2.3, encapsulated, no core edits. GPL v2.
+Bundles FPDF 1.81 (permissive license in admin/includes/classes/fpdf/).
+
+
+## Zen Books connection
+
+Remote Check is a **standalone plugin** (Tools → zenX Check
+Composer). When zenX Zen Books is also installed, Remote Check shows
+a back-to-Zen-Books button at the far right of the header (every tab), and Zen Books (v1.0.19+)
+shows a **Remote Check** tab and dashboard card linking here.
+
+Paused drafts: the print/Quick forms **autosave as you type** (and when you click Preview or close the tab), and **Save draft & pause** saves on demand; resume from the Queue tab. **Preview opens in a new tab** — close it and you return to the filled form. Bank numbers (check number/routing/account/fraction) and confirmations are stripped before autosaving and are never saved.
+
+
+## Upgrading from zenX Check Composer (pre-v1.0.9)
+
+Install zenX Remote Check v1.0.9+ as a new plugin (folder `ZenxRemoteCheck`), enable it, then delete the old `ZenxCheckComposer` folder. The installer migrates the old registration, admin page and settings/audit tables; all drafts, paused drafts, clients/banks/payees, recurring schedules, settings and audit history are preserved.
