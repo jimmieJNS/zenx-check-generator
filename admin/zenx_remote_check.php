@@ -281,7 +281,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $vals[$k] = (string)($_POST[$k] ?? '');
         }
         foreach (['enabled', 'print_customer_address', 'print_bank_name',
-                  'require_confirmations', 'release_on_clear'] as $cb) {
+                  'require_confirmations', 'release_on_clear', 'alert_banner_enabled'] as $cb) {
             $vals[$cb] = !empty($_POST[$cb]) ? '1' : '0';
         }
         // Never let a settings save rewind the draft-number counter below
@@ -1104,6 +1104,8 @@ Confirm your bank accepts remotely created checks through your deposit channel b
         ['expected_clear_days', 'Expected clear days', 'number', 'Shown after deposit; clearance is still confirmed by staff.'],
         ['returned_fee', 'Default returned-check fee', 'text', 'Prefilled on the return form.'],
         ['next_draft_number', 'Next draft number', 'number', 'Never rewinds below numbers already issued.'],
+        ['alert_banner_enabled', 'Show awaiting-check banner', 'checkbox', 'Banner at the top of the Orders page. Off = don\'t show the banner at all; the queue still works. Default: on.'],
+        ['alert_snooze_days', 'Remind-me-in day choices', 'text', 'Your own snooze choices for the banner, comma list of days (1-365, up to 10). Default: 5,10,15,20,25.'],
     ];
 ?>
 <div class="zrc-card">

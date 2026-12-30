@@ -69,6 +69,18 @@ Paused drafts: the print/Quick forms **autosave as you type** (and when you clic
 Install zenX Check Generator v1.0.9+ as a new plugin (folder `ZenxRemoteCheck`), enable it, then delete the old `ZenxCheckComposer` folder. The installer migrates the old registration, admin page and settings/audit tables; all drafts, paused drafts, clients/banks/payees, recurring schedules, settings and audit history are preserved.
 
 
-## v1.0.10 (2026-12-30)
+## v1.0.13 (2026-12-30)
+
+Banner settings in **Settings**: **Show awaiting-check banner** on/off (off = don't show the banner at all; the queue still works) and your own **Remind-me-in day choices** (comma list, 1-365 days, up to 10; default 5,10,15,20,25). Defaults are shown beside each field.
+
+## v1.0.12 (2026-12-30)
+
+Snooze timer on the alert banner: **Remind me in 5 / 10 / 15 / 20 / 25 days** hides the shown alert(s) for your admin account until that date, then it returns. Other alerts still show. The **× Remind me next time** button still hides it for that page view only. Snoozing changes nothing underneath.
+
+## v1.0.11 (2026-12-30)
 
 - Direct-access guards: opening a plugin PHP file by its web address now shows "Illegal Access" instead of a server error.
+
+## Orders page alert
+
+When orders are Awaiting Check Payment, the admin Orders page shows an inline banner at the top: **Check Generator: N awaiting check(s)**, linking to the Queue tab. The **× Remind me next time** button hides it for that page view only so it never covers your work; it comes back next time you open Orders until the checks are dealt with. Dismissing it does not change any order.
