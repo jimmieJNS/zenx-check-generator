@@ -1,6 +1,7 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && PHP_SAPI !== 'cli') { die('Illegal Access'); }
 /**
- * zenX Remote Check manager: remotely created check (demand draft)
+ * zenX Check Generator manager: remotely created check (demand draft)
  * printing support, deposit/clear tracking and audit.
  *
  * SECURITY RULE: customer routing/account numbers are NEVER accepted by
@@ -14,7 +15,7 @@
  */
 class ZenxRemoteCheckManager
 {
-    public const VERSION = 'v1.0.9';
+    public const VERSION = 'v1.0.10';
 
     public static function tables(): array
     {

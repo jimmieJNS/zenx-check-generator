@@ -1,9 +1,9 @@
-# zenX Remote Check
+# zenX Check Generator
 
 **Compatibility:** Zen Cart 2.0.0–2.2.3 (v1.0.9, 2026-12-23). Zen Cart 2.0.0-2.2.3 compatibility verified (manifest widened; no functional changes).
 
 Print remotely created checks (demand drafts) for Zen Cart check-payment
-orders from **Admin → Tools → zenX Remote Check**.
+orders from **Admin → Tools → zenX Check Generator**.
 
 - **Dashboard** — counts, due recurring drafts, awaiting-check orders.
 - **Queue** — Awaiting Check Payment orders with print/track actions.
@@ -49,14 +49,19 @@ Bundles FPDF 1.81 (permissive license in admin/includes/classes/fpdf/).
 
 ## Zen Books connection
 
-Remote Check is a **standalone plugin** (Tools → zenX Check
-Composer). When zenX Zen Books is also installed, Remote Check shows
+Check Generator is a **standalone plugin** (Tools → zenX Check
+Composer). When zenX Zen Books is also installed, Check Generator shows
 a back-to-Zen-Books button at the far right of the header (every tab), and Zen Books (v1.0.19+)
-shows a **Remote Check** tab and dashboard card linking here.
+shows a **Check Generator** tab and dashboard card linking here.
 
 Paused drafts: the print/Quick forms **autosave as you type** (and when you click Preview or close the tab), and **Save draft & pause** saves on demand; resume from the Queue tab. **Preview opens in a new tab** — close it and you return to the filled form. Bank numbers (check number/routing/account/fraction) and confirmations are stripped before autosaving and are never saved.
 
 
 ## Upgrading from zenX Check Composer (pre-v1.0.9)
 
-Install zenX Remote Check v1.0.9+ as a new plugin (folder `ZenxRemoteCheck`), enable it, then delete the old `ZenxCheckComposer` folder. The installer migrates the old registration, admin page and settings/audit tables; all drafts, paused drafts, clients/banks/payees, recurring schedules, settings and audit history are preserved.
+Install zenX Check Generator v1.0.9+ as a new plugin (folder `ZenxRemoteCheck`), enable it, then delete the old `ZenxCheckComposer` folder. The installer migrates the old registration, admin page and settings/audit tables; all drafts, paused drafts, clients/banks/payees, recurring schedules, settings and audit history are preserved.
+
+
+## v1.0.10 (2026-12-30)
+
+- Direct-access guards: opening a plugin PHP file by its web address now shows "Illegal Access" instead of a server error.

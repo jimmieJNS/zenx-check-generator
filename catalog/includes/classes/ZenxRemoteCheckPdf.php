@@ -1,6 +1,7 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && PHP_SAPI !== 'cli') { die('Illegal Access'); }
 /**
- * zenX Remote Check PDF: one remotely created check (demand draft) on
+ * zenX Check Generator PDF: one remotely created check (demand draft) on
  * blank check stock, plus a calibration sheet.
  *
  * The routing/account numbers are parameters of renderDraft() only.
@@ -26,7 +27,7 @@ class ZenxRemoteCheckPdf
             if (is_file($bundled)) {
                 require_once $bundled;
             } else {
-                throw new RuntimeException('Bundled FPDF library is missing from the zenX Remote Check package.');
+                throw new RuntimeException('Bundled FPDF library is missing from the zenX Check Generator package.');
             }
         }
         $pdf = new FPDF('P', 'in', 'Letter');
@@ -266,7 +267,7 @@ class ZenxRemoteCheckPdf
         $pdf->SetTextColor(0, 0, 0);
         $pdf->SetFont('Helvetica', 'B', 14);
         $pdf->SetXY(0.55, 0.35);
-        $pdf->Cell(7.4, 0.3, 'zenX Remote Check - CALIBRATION SHEET');
+        $pdf->Cell(7.4, 0.3, 'zenX Check Generator - CALIBRATION SHEET');
         $pdf->SetFont('Helvetica', '', 10);
         $pdf->SetXY(0.55, 0.68);
         $pdf->MultiCell(7.4, 0.2,

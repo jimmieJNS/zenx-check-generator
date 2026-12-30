@@ -1,6 +1,7 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && !is_file('includes/application_top.php')) { die('Illegal Access'); }
 /**
- * Tools > zenX Remote Check: print remotely created checks (demand
+ * Tools > zenX Check Generator: print remotely created checks (demand
  * drafts) for Awaiting Check Payment orders, track deposit/clearance.
  *
  * Bank numbers: routing/account arrive in the single print POST, are
@@ -96,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $messageStack->add_session($msg, 'error');
             zen_redirect(zen_href_link(FILENAME_ZENX_REMOTE_CHECK, $back));
         };
-        if ((string)$s['enabled'] !== '1') $fail('Remote Check is turned off in Settings.');
+        if ((string)$s['enabled'] !== '1') $fail('Check Generator is turned off in Settings.');
         if ($ordersId > 0 && !$order) $fail('Order #' . $ordersId . ' not found.');
 
         $customerName = trim((string)($_POST['customer_name'] ?? ''));
@@ -294,7 +295,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ZenxRemoteCheckManager::saveSettings($vals);
         ZenxRemoteCheckManager::audit($adminName, 'settings_saved', 0, 0, '');
         $s = ZenxRemoteCheckManager::settings();
-        $messageStack->add_session('Remote Check settings saved.', 'success');
+        $messageStack->add_session('Check Generator settings saved.', 'success');
         zen_redirect(zen_href_link(FILENAME_ZENX_REMOTE_CHECK, 'tab=settings'));
     }
 }
@@ -402,7 +403,7 @@ body.zenx-dark .zenx-cc .zrc-ver,[data-bs-theme="dark"] .zenx-cc .zrc-ver{backgr
 <body>
 <?php require DIR_WS_INCLUDES . 'header.php'; ?>
 <div class="zenx-cc">
-<div class="zrc-head"><h1>zenX Remote Check<span class="zrc-ver"><?php echo ZenxRemoteCheckManager::VERSION; ?></span></h1>
+<div class="zrc-head"><h1>zenX Check Generator<span class="zrc-ver"><?php echo ZenxRemoteCheckManager::VERSION; ?></span></h1>
 <?php if ($zenBooksInstalled) { ?><a class="zrc-btn zrc-back" href="<?php echo zen_href_link('zenx_checks', 'view=dashboard'); ?>">&larr; Zen Books</a><?php } ?></div>
 <p class="zrc-sub">Print a remotely created check (demand draft) for an
 <strong>Awaiting Check Payment</strong> order from the signed authorization + voided check,
@@ -950,7 +951,7 @@ Printing advances the next due date.</p>
 ?>
 <div class="zrc-card"><h2><?php echo $titles[$kind]; ?></h2>
 <?php if ($kind === 'banks') { ?><div class="zrc-note">Bank <strong>name/address/phone only</strong>.
-Routing and account numbers are never saved here or anywhere in Remote Check —
+Routing and account numbers are never saved here or anywhere in Check Generator —
 they are typed at print time and discarded.</div><?php } ?>
 <?php if ($kind === 'clients') { ?><p class="hint">Account holders drafts are drawn on. Name/address only — no bank numbers.</p><?php } ?>
 <?php if ($kind === 'payees') { ?><p class="hint">Who drafts are payable to, with an optional default memo.</p><?php } ?>
@@ -1084,7 +1085,7 @@ Confirm your bank accepts remotely created checks through your deposit channel b
 
 <?php if ($tab === 'settings') {
     $rows = [
-        ['enabled', 'Enable Remote Check', 'checkbox', 'Master switch for printing drafts.'],
+        ['enabled', 'Enable Check Generator', 'checkbox', 'Master switch for printing drafts.'],
         ['payee_name', 'Default payee', 'text', 'Blank uses the Check Payment payee, then the store name.'],
         ['indemnification_text', 'Indemnification text', 'textarea', 'Printed in the signature area of every draft.'],
         ['signature_text', 'Signature-area text', 'text', 'Printed above the signature line.'],

@@ -1,3 +1,4 @@
 <?php
-$define = ['BOX_TOOLS_ZENX_REMOTE_CHECK' => 'zenX Remote Check'];
+if (!defined('IS_ADMIN_FLAG') && PHP_SAPI !== 'cli') { die('Illegal Access'); }
+$define = ['BOX_TOOLS_ZENX_REMOTE_CHECK' => 'zenX Check Generator'];
 return $define;
