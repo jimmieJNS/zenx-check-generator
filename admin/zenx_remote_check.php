@@ -31,6 +31,8 @@ if (!in_array($tab, ['dashboard', 'queue', 'quick', 'print', 'recurring', 'clien
     $tab = 'dashboard';
 }
 $s = ZenxRemoteCheckManager::settings();
+$awaitingName = ZenxRemoteCheckManager::statusName($s, 'awaiting_status_name');
+$releaseName = ZenxRemoteCheckManager::statusName($s, 'release_status_name');
 
 function zrc_stream_pdf(string $bytes, string $filename): void
 {
@@ -406,7 +408,7 @@ body.zenx-dark .zenx-cc .zrc-ver,[data-bs-theme="dark"] .zenx-cc .zrc-ver{backgr
 <div class="zrc-head"><h1>zenX Check Generator<span class="zrc-ver"><?php echo ZenxRemoteCheckManager::VERSION; ?></span></h1>
 <?php if ($zenBooksInstalled) { ?><a class="zrc-btn zrc-back" href="<?php echo zen_href_link('zenx_checks', 'view=dashboard'); ?>">&larr; Zen Books</a><?php } ?></div>
 <p class="zrc-sub">Print a remotely created check (demand draft) for an
-<strong>Awaiting Check Payment</strong> order from the signed authorization + voided check,
+<strong><?php echo zrc_e($awaitingName); ?></strong> order from the signed authorization + voided check,
 deposit it, and release the order only when funds <strong>clear</strong>.
 Bank numbers are typed at print time only — <strong>never stored, never logged</strong>.</p>
 <div class="zrc-stats">
@@ -445,7 +447,7 @@ Bank numbers are typed at print time only — <strong>never stored, never logged
 </tbody></table></div></div>
 <?php } ?>
 <div class="zrc-card">
-<h2>Awaiting Check Payment orders</h2>
+<h2><?php echo zrc_e($awaitingName); ?> orders</h2>
 <p class="hint">Do not ship these until a draft is printed, deposited, and marked
 <strong>Cleared</strong> in Tracking. Print needs the signed authorization + voided check in hand.</p>
 <div class="zrc-table-wrap"><table>
@@ -492,7 +494,7 @@ Bank numbers are typed at print time only — <strong>never stored, never logged
         $custPhone = (string)($order['customers_telephone'] ?? '');
     }
     $amount = $order ? number_format((float)$order['order_total'], 2, '.', '') : '';
-    $memo = $ordersId > 0 ? 'Order #' . $ordersId : '';
+    $memo = $ordersId > 0 ? ZenxRemoteCheckManager::orderMemo($ordersId, $s) : '';
     $recurringId = (int)($_GET['recurring_id'] ?? 0);
     $rec = $recurringId > 0 ? ZenxRemoteCheckManager::recurring($recurringId) : null;
     $bankPrefill = '';
@@ -923,8 +925,8 @@ Printing advances the next due date.</p>
 <div><label>Bank name (name only)</label><input type="text" name="bank_name" list="zrBanks" value="<?php echo zrc_e($edit['bank_name'] ?? ''); ?>">
 <datalist id="zrBanks"><?php foreach ($banks as $c) { ?><option value="<?php echo zrc_e($c['name']); ?>"><?php } ?></datalist></div>
 <div><label>Frequency</label><select name="frequency">
-<?php foreach (array_keys(ZenxRemoteCheckManager::frequencies()) as $f) { ?>
-<option value="<?php echo $f; ?>" <?php echo (($edit['frequency'] ?? 'monthly') === $f) ? 'selected' : ''; ?>><?php echo ucfirst($f); ?></option><?php } ?>
+<?php foreach (ZenxRemoteCheckManager::recurringFrequencyChoices() as $f) { ?>
+<option value="<?php echo $f; ?>" <?php echo (($edit['frequency'] ?? ZenxRemoteCheckManager::defaultFrequency()) === $f) ? 'selected' : ''; ?>><?php echo ucfirst($f); ?></option><?php } ?>
 </select></div>
 <div><label>Next due (YYYY-MM-DD)</label><input type="text" name="next_due" value="<?php echo zrc_e($edit['next_due'] ?? date('Y-m-d')); ?>"></div>
 <div><label>End date (optional)</label><input type="text" name="end_date" value="<?php echo zrc_e($edit['end_date'] ?? ''); ?>"></div>
@@ -1001,8 +1003,8 @@ they are typed at print time and discarded.</div><?php } ?>
 </div>
 <div class="zrc-card">
 <h2>Draft tracking</h2>
-<p class="hint">Printed → Deposited → <strong>Cleared</strong> releases the order to Processing
-(if enabled in Settings). Returned moves it back to Awaiting Check Payment.
+<p class="hint">Printed → Deposited → <strong>Cleared</strong> releases the order to <?php echo zrc_e($releaseName); ?>
+(if enabled in Settings). Returned moves it back to <?php echo zrc_e($awaitingName); ?>.
 No bank numbers are shown here because none are stored.</p>
 <div class="zrc-table-wrap"><table>
 <thead><tr><th>Draft</th><th>Customer / Payee</th><th>Amount</th><th>Status</th><th>History</th><th>Actions</th></tr></thead>
@@ -1031,7 +1033,13 @@ fee <?php echo zrc_money($d['return_fee']); ?><?php } ?>
 <form method="post" action="<?php echo zen_href_link(FILENAME_ZENX_REMOTE_CHECK, 'tab=tracking'); ?>">
 <input type="hidden" name="securityToken" value="<?php echo $token; ?>">
 <input type="hidden" name="draft_id" value="<?php echo (int)$d['draft_id']; ?>">
+<?php $depositChannels = ZenxRemoteCheckManager::depositChannels(); if ($depositChannels) { ?>
+<select name="channel"><option value="">Deposit channel…</option>
+<?php foreach ($depositChannels as $dc) { ?><option value="<?php echo zrc_e($dc); ?>"><?php echo zrc_e($dc); ?></option><?php } ?>
+</select>
+<?php } else { ?>
 <input type="text" name="channel" placeholder="Deposit channel (branch, etc.)">
+<?php } ?>
 <button type="submit" name="zrc_action" value="deposit">Mark deposited</button></form>
 <form method="post" action="<?php echo zen_href_link(FILENAME_ZENX_REMOTE_CHECK, 'tab=tracking'); ?>">
 <input type="hidden" name="securityToken" value="<?php echo $token; ?>">
@@ -1098,9 +1106,18 @@ Confirm your bank accepts remotely created checks through your deposit channel b
         ['print_customer_address', 'Print customer address', 'checkbox', 'Top-left block under the customer name.'],
         ['print_bank_name', 'Print bank name', 'checkbox', 'Bank name typed on the print form.'],
         ['require_confirmations', 'Require print confirmations', 'checkbox', 'Authorization + voided check + amount ticks before printing.'],
-        ['release_on_clear', 'Release order on cleared', 'checkbox', 'Move Awaiting Check Payment → Processing when marked cleared.'],
-        ['awaiting_status_id', 'Awaiting status ID (0 = auto)', 'number', '0 finds “Awaiting Check Payment” by name.'],
-        ['release_status_id', 'Release status ID (0 = auto)', 'number', '0 finds “Processing” by name.'],
+        ['release_on_clear', 'Release order on cleared', 'checkbox', 'Move the awaiting order to the release status when marked cleared.'],
+        ['awaiting_status_id', 'Awaiting status ID (0 = auto)', 'number', '0 finds the awaiting status name below. Default: 0.'],
+        ['awaiting_status_name', 'Awaiting status name', 'text', 'Order status name for orders waiting on a check. Default: Awaiting Check Payment.'],
+        ['release_status_id', 'Release status ID (0 = auto)', 'number', '0 finds the release status name below. Default: 0.'],
+        ['release_status_name', 'Release status name', 'text', 'Order status name an order moves to when funds clear. Default: Processing.'],
+        ['order_memo_template', 'Order memo template', 'text', 'Memo prefilled on an order draft; {order_id} is replaced with the order number. Default: Order #{order_id}.'],
+        ['queue_limit', 'Queue orders shown', 'number', 'Most awaiting orders listed in the Queue. Default: 100.'],
+        ['drafts_limit', 'Tracking drafts shown', 'number', 'Most drafts listed in Tracking. Default: 200.'],
+        ['audit_limit', 'Audit rows shown', 'number', 'Most audit rows listed. Default: 200.'],
+        ['recurring_frequencies', 'Recurring frequencies offered', 'text', 'Comma list from weekly, biweekly, monthly, quarterly, yearly. Default: weekly,biweekly,monthly,quarterly,yearly.'],
+        ['recurring_default_frequency', 'Recurring default frequency', 'text', 'Pre-selected frequency for a new schedule; must be in the list above. Default: monthly.'],
+        ['deposit_channels', 'Deposit channels', 'text', 'Comma list offered when marking a draft deposited. Blank = free text as before. Default: (blank).'],
         ['expected_clear_days', 'Expected clear days', 'number', 'Shown after deposit; clearance is still confirmed by staff.'],
         ['returned_fee', 'Default returned-check fee', 'text', 'Prefilled on the return form.'],
         ['next_draft_number', 'Next draft number', 'number', 'Never rewinds below numbers already issued.'],
@@ -1142,7 +1159,8 @@ Confirm your bank accepts remotely created checks through your deposit channel b
 <?php if ($tab === 'audit') {
     $rows = [];
     $r = $db->Execute("SELECT * FROM " . ZenxRemoteCheckManager::tables()['audit']
-        . " ORDER BY audit_id DESC LIMIT 200");
+        . " ORDER BY audit_id DESC LIMIT "
+        . max(1, min(5000, (int)($s['audit_limit'] ?? 200))));
     while (!$r->EOF) { $rows[] = $r->fields; $r->MoveNext(); }
 ?>
 <div class="zrc-card"><h2>Audit log</h2>
@@ -1167,12 +1185,12 @@ voided check, you print a paper draft drawn on the customer's account and deposi
 It is not ACH and it does not move money by itself — your bank collects it like a check.</p>
 <h3>Workflow</h3>
 <ol>
-<li>Customer checks out with Check Payment; order sits in <strong>Awaiting Check Payment</strong> (do not ship).</li>
+<li>Customer checks out with Check Payment; order sits in <strong><?php echo zrc_e($awaitingName); ?></strong> (do not ship).</li>
 <li>Signed authorization + voided check come back. Verify the authorization covers creating a draft for that exact amount/payee and the name matches.</li>
 <li>Queue → <strong>Print draft</strong>. Type routing/account from the voided check (never saved), tick the confirmations, print on blank check stock at 100%.</li>
 <li>Deposit the paper draft through a channel your bank accepts for remotely created checks (some mobile-deposit services exclude them — ask first, especially on a large order).</li>
-<li>Tracking → <strong>Mark deposited</strong>. When the bank confirms funds have <strong>cleared</strong> (not just provisionally credited), <strong>Mark cleared</strong> — the order releases to Processing.</li>
-<li>If it comes back, <strong>Mark returned</strong> with the reason/fee; the order goes back to Awaiting Check Payment.</li>
+<li>Tracking → <strong>Mark deposited</strong>. When the bank confirms funds have <strong>cleared</strong> (not just provisionally credited), <strong>Mark cleared</strong> — the order releases to <?php echo zrc_e($releaseName); ?>.</li>
+<li>If it comes back, <strong>Mark returned</strong> with the reason/fee; the order goes back to <?php echo zrc_e($awaitingName); ?>.</li>
 </ol>
 <h3>Security</h3>
 <ul>

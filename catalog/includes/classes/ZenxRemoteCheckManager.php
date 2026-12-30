@@ -15,7 +15,7 @@ if (!defined('IS_ADMIN_FLAG') && PHP_SAPI !== 'cli') { die('Illegal Access'); }
  */
 class ZenxRemoteCheckManager
 {
-    public const VERSION = 'v1.0.13';
+    public const VERSION = 'v1.0.14';
 
     public static function tables(): array
     {
@@ -49,8 +49,17 @@ class ZenxRemoteCheckManager
             'print_customer_address' => '1',
             'print_bank_name' => '1',
             'require_confirmations' => '1',   // authorization + voided check + amount ticks
-            'awaiting_status_id' => '0',      // 0 = find "Awaiting Check Payment"
-            'release_status_id' => '0',       // 0 = find "Processing" (on cleared)
+            'awaiting_status_id' => '0',      // 0 = find awaiting_status_name
+            'awaiting_status_name' => 'Awaiting Check Payment',
+            'release_status_id' => '0',       // 0 = find release_status_name (on cleared)
+            'release_status_name' => 'Processing',
+            'order_memo_template' => 'Order #{order_id}',
+            'queue_limit' => '100',           // awaiting orders shown in Queue
+            'drafts_limit' => '200',          // drafts shown in Tracking
+            'audit_limit' => '200',           // audit rows shown
+            'recurring_frequencies' => 'weekly,biweekly,monthly,quarterly,yearly',
+            'recurring_default_frequency' => 'monthly',
+            'deposit_channels' => '',         // comma list; blank = free text
             'release_on_clear' => '1',        // move awaiting order to Processing when cleared
             'expected_clear_days' => '5',
             'returned_fee' => '35.00',
@@ -291,6 +300,23 @@ class ZenxRemoteCheckManager
             if ($k === 'alert_banner_enabled') $v = ($v === '1') ? '1' : '0';
             if ($k === 'alert_snooze_days') $v = implode(',', self::snoozeDayChoices($v));
             if ($k === 'returned_fee') $v = number_format(max(0, (float)$v), 2, '.', '');
+            if (in_array($k, ['queue_limit', 'drafts_limit', 'audit_limit'], true)) {
+                $v = (string)max(1, min(5000, (int)$v));
+            }
+            if ($k === 'awaiting_status_name' || $k === 'release_status_name') {
+                $v = substr($v, 0, 64);
+                if ($v === '') $v = $def;
+            }
+            if ($k === 'order_memo_template') $v = substr($v, 0, 191);
+            if ($k === 'recurring_frequencies') {
+                $v = implode(',', self::recurringFrequencyChoices($v));
+            }
+            if ($k === 'recurring_default_frequency') {
+                $choices = self::recurringFrequencyChoices(
+                    (string)($values['recurring_frequencies'] ?? self::settings()['recurring_frequencies'] ?? ''));
+                if (!in_array($v, $choices, true)) $v = $choices[0] ?? 'monthly';
+            }
+            if ($k === 'deposit_channels') $v = implode(',', self::depositChannels($v));
             $db->Execute("INSERT INTO " . self::tables()['settings']
                 . " (setting_key, setting_value) VALUES ('" . zen_db_input($k) . "', '"
                 . zen_db_input($v) . "') ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
@@ -317,6 +343,75 @@ class ZenxRemoteCheckManager
         sort($days);
         $days = array_slice($days, 0, 10);
         return $days !== [] ? $days : [5, 10, 15, 20, 25];
+    }
+
+    /** Status name from settings, falling back to the general default. */
+    public static function statusName(array $s, string $key): string
+    {
+        $v = trim((string)($s[$key] ?? ''));
+        if ($v !== '') return $v;
+        $d = self::defaults();
+        return (string)($d[$key] ?? '');
+    }
+
+    public static function awaitingStatusId(array $s): int
+    {
+        return self::statusIdByName(self::statusName($s, 'awaiting_status_name'),
+            (int)($s['awaiting_status_id'] ?? 0));
+    }
+
+    public static function releaseStatusId(array $s): int
+    {
+        return self::statusIdByName(self::statusName($s, 'release_status_name'),
+            (int)($s['release_status_id'] ?? 0));
+    }
+
+    /** Memo prefill for an order draft, from order_memo_template. */
+    public static function orderMemo(int $ordersId, ?array $s = null): string
+    {
+        if ($s === null) $s = self::settings();
+        $tpl = (string)($s['order_memo_template'] ?? 'Order #{order_id}');
+        return str_replace('{order_id}', (string)$ordersId, $tpl);
+    }
+
+    /** Recurring frequencies offered, from the setting. Only known
+     *  interval names are accepted; empty/invalid falls back to all. */
+    public static function recurringFrequencyChoices($raw = null): array
+    {
+        if ($raw === null) {
+            $s = self::settings();
+            $raw = (string)($s['recurring_frequencies'] ?? '');
+        }
+        $known = self::frequencies();
+        $out = [];
+        foreach (explode(',', (string)$raw) as $part) {
+            $part = strtolower(trim($part));
+            if (isset($known[$part]) && !in_array($part, $out, true)) $out[] = $part;
+        }
+        return $out !== [] ? $out : array_keys($known);
+    }
+
+    public static function defaultFrequency(): string
+    {
+        $s = self::settings();
+        $choices = self::recurringFrequencyChoices();
+        $v = strtolower(trim((string)($s['recurring_default_frequency'] ?? 'monthly')));
+        return in_array($v, $choices, true) ? $v : ($choices[0] ?? 'monthly');
+    }
+
+    /** Deposit channel choices from the setting; [] = free text. */
+    public static function depositChannels($raw = null): array
+    {
+        if ($raw === null) {
+            $s = self::settings();
+            $raw = (string)($s['deposit_channels'] ?? '');
+        }
+        $out = [];
+        foreach (explode(',', (string)$raw) as $part) {
+            $part = trim($part);
+            if ($part !== '' && !in_array($part, $out, true)) $out[] = substr($part, 0, 64);
+        }
+        return $out;
     }
 
     /** Strip anything that looks like a bank number out of free text. */
@@ -482,7 +577,7 @@ class ZenxRemoteCheckManager
     public static function awaitingOrders(array $s): array
     {
         global $db;
-        $statusId = self::statusIdByName('Awaiting Check Payment', (int)($s['awaiting_status_id'] ?? 0));
+        $statusId = self::awaitingStatusId($s);
         if ($statusId <= 0) return [];
         $rows = [];
         $r = $db->Execute("SELECT o.orders_id, o.customers_name, o.customers_email_address,"
@@ -492,7 +587,8 @@ class ZenxRemoteCheckManager
             . " LEFT JOIN " . self::tables()['drafts'] . " d ON d.orders_id = o.orders_id"
             . " AND d.status IN ('printed','deposited','cleared')"
             . " WHERE o.orders_status = " . $statusId
-            . " ORDER BY o.orders_id DESC LIMIT 100");
+            . " ORDER BY o.orders_id DESC LIMIT "
+            . max(1, min(5000, (int)($s['queue_limit'] ?? 100))));
         while (!$r->EOF) {
             $rows[] = $r->fields;
             $r->MoveNext();
@@ -500,9 +596,13 @@ class ZenxRemoteCheckManager
         return $rows;
     }
 
-    public static function drafts(string $filter = 'all', int $limit = 200): array
+    public static function drafts(string $filter = 'all', ?int $limit = null): array
     {
         global $db;
+        if ($limit === null) {
+            $s = self::settings();
+            $limit = max(1, min(5000, (int)($s['drafts_limit'] ?? 200)));
+        }
         $where = '1=1';
         if (in_array($filter, ['printed', 'deposited', 'cleared', 'returned', 'voided'], true)) {
             $where = "status = '" . $filter . "'";
@@ -544,7 +644,7 @@ class ZenxRemoteCheckManager
         global $db;
         $out = ['awaiting' => 0, 'printed' => 0, 'deposited' => 0, 'cleared' => 0,
             'returned' => 0, 'voided' => 0];
-        $statusId = self::statusIdByName('Awaiting Check Payment', (int)($s['awaiting_status_id'] ?? 0));
+        $statusId = self::awaitingStatusId($s);
         if ($statusId > 0) {
             $r = $db->Execute("SELECT COUNT(*) AS c FROM " . TABLE_ORDERS
                 . " WHERE orders_status = " . $statusId);
@@ -653,14 +753,14 @@ class ZenxRemoteCheckManager
             $note = 'Check draft #' . $d['draft_number'] . ' funds CLEARED (confirmed by '
                 . $who . '). Order may be released.';
             if ($ordersId > 0 && (string)$s['release_on_clear'] === '1') {
-                $awaiting = self::statusIdByName('Awaiting Check Payment', (int)$s['awaiting_status_id']);
-                $release = self::statusIdByName('Processing', (int)$s['release_status_id']);
+                $awaiting = self::awaitingStatusId($s);
+                $release = self::releaseStatusId($s);
                 $order = self::orderInfo($ordersId);
                 if ($order && $awaiting > 0 && $release > 0
                     && (int)$order['orders_status'] === $awaiting) {
                     $db->Execute("UPDATE " . TABLE_ORDERS . " SET orders_status = " . $release
                         . ", last_modified = NOW() WHERE orders_id = " . $ordersId);
-                    $note .= ' Order moved to Processing.';
+                    $note .= ' Order moved to ' . self::statusName($s, 'release_status_name') . '.';
                 }
             }
         } elseif ($action === 'return') {
@@ -679,12 +779,12 @@ class ZenxRemoteCheckManager
                 . '. Returned fee $' . number_format($fee, 2)
                 . '. DO NOT SHIP - payment not received.';
             if ($ordersId > 0) {
-                $awaiting = self::statusIdByName('Awaiting Check Payment', (int)$s['awaiting_status_id']);
+                $awaiting = self::awaitingStatusId($s);
                 $order = self::orderInfo($ordersId);
                 if ($order && $awaiting > 0 && (int)$order['orders_status'] !== $awaiting) {
                     $db->Execute("UPDATE " . TABLE_ORDERS . " SET orders_status = " . $awaiting
                         . ", last_modified = NOW() WHERE orders_id = " . $ordersId);
-                    $note .= ' Order moved back to Awaiting Check Payment.';
+                    $note .= ' Order moved back to ' . self::statusName($s, 'awaiting_status_name') . '.';
                 }
             }
         } elseif ($action === 'void') {
@@ -840,10 +940,12 @@ class ZenxRemoteCheckManager
         $client = trim((string)($data['client_name'] ?? ''));
         $payee = trim((string)($data['payee_name'] ?? ''));
         $amount = round((float)str_replace([',', '$'], '', (string)($data['amount'] ?? '0')), 2);
-        $freq = (string)($data['frequency'] ?? 'monthly');
+        $freq = (string)($data['frequency'] ?? self::defaultFrequency());
         if ($client === '' || $payee === '') throw new RuntimeException('Client and payee are required.');
         if ($amount <= 0) throw new RuntimeException('Recurring amount must be more than $0.');
-        if (!isset(self::frequencies()[$freq])) $freq = 'monthly';
+        if (!in_array($freq, self::recurringFrequencyChoices(), true)) {
+            $freq = self::defaultFrequency();
+        }
         $next = trim((string)($data['next_due'] ?? ''));
         $nextSql = ($next !== '' && strtotime($next) !== false)
             ? "'" . date('Y-m-d', strtotime($next)) . "'" : 'NULL';

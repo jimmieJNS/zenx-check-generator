@@ -69,6 +69,10 @@ Paused drafts: the print/Quick forms **autosave as you type** (and when you clic
 Install zenX Check Generator v1.0.9+ as a new plugin (folder `ZenxRemoteCheck`), enable it, then delete the old `ZenxCheckComposer` folder. The installer migrates the old registration, admin page and settings/audit tables; all drafts, paused drafts, clients/banks/payees, recurring schedules, settings and audit history are preserved.
 
 
+## v1.0.14 (2026-12-30)
+
+Hardcoded values moved to Settings, defaults shown beside each field: awaiting/release status names (used when the status ID setting is 0, including the Orders banner), order memo template (`{order_id}`), Queue/Tracking/Audit list limits, recurring frequencies offered and the default frequency, and deposit channel choices (comma list; blank keeps the free-text field). MICR/ABA print geometry and the never-store-bank-numbers security rules are unchanged.
+
 ## v1.0.13 (2026-12-30)
 
 Banner settings in **Settings**: **Show awaiting-check banner** on/off (off = don't show the banner at all; the queue still works) and your own **Remind-me-in day choices** (comma list, 1-365 days, up to 10; default 5,10,15,20,25). Defaults are shown beside each field.

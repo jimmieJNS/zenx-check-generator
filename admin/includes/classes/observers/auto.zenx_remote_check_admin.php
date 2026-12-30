@@ -21,13 +21,19 @@ class zcObserverZenxRemoteCheckAdmin extends base
         if (($bs['alert_banner_enabled'] ?? '1') !== '1') return; // banner off in Settings; queue unchanged
         global $db;
         try {
-            $r = $db->Execute("SELECT orders_status_id FROM " . TABLE_ORDERS_STATUS
-                . " WHERE orders_status_name = 'Awaiting Check Payment'"
-                . " ORDER BY language_id, orders_status_id LIMIT 1");
-            if ($r->EOF) return;
+            $awaitingId = (int)($bs['awaiting_status_id'] ?? 0);
+            if ($awaitingId <= 0) {
+                $awaitingName = trim((string)($bs['awaiting_status_name'] ?? ''));
+                if ($awaitingName === '') $awaitingName = 'Awaiting Check Payment';
+                $r = $db->Execute("SELECT orders_status_id FROM " . TABLE_ORDERS_STATUS
+                    . " WHERE orders_status_name = '" . zen_db_input($awaitingName) . "'"
+                    . " ORDER BY language_id, orders_status_id LIMIT 1");
+                if ($r->EOF) return;
+                $awaitingId = (int)$r->fields['orders_status_id'];
+            }
             $this->ensureSnoozeTable();
             $r = $db->Execute("SELECT orders_id FROM " . TABLE_ORDERS
-                . " WHERE orders_status = " . (int)$r->fields['orders_status_id']
+                . " WHERE orders_status = " . $awaitingId
                 . " AND NOT EXISTS (SELECT 1 FROM " . $this->snoozeTable() . " sn WHERE sn.admin_id = " . (int)$_SESSION['admin_id'] . " AND sn.alert_key = " . TABLE_ORDERS . ".orders_id AND sn.snooze_until >= CURDATE())");
             $keys = [];
             while (!$r->EOF) { $keys[] = (int)$r->fields['orders_id']; $r->MoveNext(); }
@@ -55,7 +61,8 @@ class zcObserverZenxRemoteCheckAdmin extends base
 
     /** Store settings for the banner (defaults when unset/unreadable). */
     private function bannerSettings() {
-        $out = ['alert_banner_enabled' => '1', 'alert_snooze_days' => '5,10,15,20,25', 'alert_days' => '60'];
+        $out = ['alert_banner_enabled' => '1', 'alert_snooze_days' => '5,10,15,20,25', 'alert_days' => '60',
+            'awaiting_status_id' => '0', 'awaiting_status_name' => 'Awaiting Check Payment'];
         global $db;
         try {
             $r = $db->Execute("SELECT setting_key, setting_value FROM "
